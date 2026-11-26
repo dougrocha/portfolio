@@ -20,7 +20,7 @@ export default function ResumePage() {
         <h1 className="text-2xl font-title tracking-tight">Resume</h1>
         <a
           href="/resume.pdf"
-          download="Doug-Rocha-Resume.pdf"
+          download="Douglas_Rocha_Resume.pdf"
           className={buttonVariants()}
         >
           Download PDF

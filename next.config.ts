@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Disposition",
-            value: 'inline; filename="Doug-Rocha-Resume.pdf"',
+            value: 'inline; filename="Douglas_Rocha_Resume.pdf"',
           },
         ],
       },

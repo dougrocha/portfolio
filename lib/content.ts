@@ -168,21 +168,21 @@ export const experience = [
     org: "Blue Cross Blue Shield of Arizona",
     period: "Jun 2026 to now",
     summary:
-      "Restored a third-party lead API integration after eight months of zero leads, which brought in about 1,000 leads in the first month, ahead of open enrollment. Configured a vendor's accessible PDF viewer, fixed its defects, and verified about 1,000 documents with NVDA. Traced a Sitecore Edge publishing bug to an item path being resolved as a query instead of a direct ID, and designed the fix. Created a Sitecore component that stores multi-environment scripts in a key-value store, filterable by page.",
+      "Restored a third-party lead integration after eight months without leads, recovering about 1,000 leads in month one before open enrollment. Integrated a PDF viewer, fixed accessibility defects, tested about 1,000 documents with NVDA, and flagged licensing costs. Diagnosed a Sitecore Experience Edge publishing defect and designed a fix using direct item IDs. Built a Sitecore script manager with page targeting, inherited settings, and environment overrides. Implemented NICE chat for two teams across the Medicaid and AZ Blue portals, scoped a public-site migration from Vercel to Cloudflare, and led AI adoption with reusable coding-agent skills and team guides.",
   },
   {
     role: "Software Engineer Intern",
     org: "Blue Cross Blue Shield of Arizona",
     period: "May to Nov 2025",
     summary:
-      "Consolidated the search logic of three sites' search boxes into one shared React hook, and tagged the three entry points so Coveo analytics show which box a search came from. Rebuilt the BlueCard medical-policy lookup in Next.js in one sprint, ahead of a Sitecore 8 migration deadline.",
+      "Unified search on three sites in one React hook. Coveo tags showed marketing which entry points people used. Rebuilt the BlueCard medical-policy lookup in Next.js in one sprint, ahead of a Sitecore 8 migration deadline.",
   },
   {
     role: "Software Engineer Intern",
     org: "Blue Cross Blue Shield of Arizona",
     period: "May to Nov 2023",
     summary:
-      "Built the Okta forgot-password flow with SMS and email codes, magic links and enrollment, and kept sign-in in sync across browser tabs.",
+      "Shipped Okta password recovery with SMS and email codes, magic links, enrollment, and cross-tab sign-in sync.",
   },
 ]
 
