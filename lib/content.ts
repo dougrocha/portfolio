@@ -168,7 +168,7 @@ export const experience = [
     org: "Blue Cross Blue Shield of Arizona",
     period: "Jun 2026 to now",
     summary:
-      "Restored a third-party lead API integration after eight months of zero leads, which brought in about 1,000 leads in the first month, ahead of open enrollment. Set up an accessibility vendor's portal, fixed bugs in its PDF viewer, and verified about 1,000 documents with NVDA. Traced a Sitecore Edge publishing bug to an item path being resolved as a query instead of a direct ID, and designed the fix. Created a Sitecore component that stores multi-environment scripts in a key-value store, with settings to filter them by page.",
+      "Restored a third-party lead API integration after eight months of zero leads, which brought in about 1,000 leads in the first month, ahead of open enrollment. Configured a vendor's accessible PDF viewer, fixed its defects, and verified about 1,000 documents with NVDA. Traced a Sitecore Edge publishing bug to an item path being resolved as a query instead of a direct ID, and designed the fix. Created a Sitecore component that stores multi-environment scripts in a key-value store, filterable by page.",
   },
   {
     role: "Software Engineer Intern",
