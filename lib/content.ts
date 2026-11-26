@@ -4,7 +4,7 @@ export const site = {
   name: "Doug Rocha",
   title: "Software Engineer",
   now: {
-    job: "Software Engineer at Blue Cross Blue Shield of Arizona, working on the public portal.",
+    job: "Software Developer II at Blue Cross Blue Shield of Arizona, working on the public portal.",
     learning: "Learning about game engines and inference engines with Odin.",
     // Project names, in the order the homepage shows them.
     projects: ["Veil", "Fala", "Scuttle DB"],
@@ -164,25 +164,25 @@ export const setup = [
 
 export const experience = [
   {
-    role: "Software Engineer",
+    role: "Software Developer II",
     org: "Blue Cross Blue Shield of Arizona",
     period: "Jun 2026 to now",
     summary:
-      "Restored a third-party lead integration that had been down for months, which brought in hundreds of leads in the first two weeks, ahead of open enrollment. Rebuilt the site header for desktop and mobile after navigation broke on iPhones, with WAI-ARIA keyboard support and Jest tests. Traced a Sitecore Edge publishing bug to an item path being resolved as a query instead of a direct ID, and designed the fix. Created a Sitecore component for storing multi-environment scripts, with customizable settings to filter by page and a key-value store for the values.",
+      "Restored a third-party lead API integration after eight months of zero leads, which brought in about 1,000 leads in the first month, ahead of open enrollment. Set up an accessibility vendor's portal, fixed bugs in its PDF viewer, and verified about 1,000 documents with NVDA. Traced a Sitecore Edge publishing bug to an item path being resolved as a query instead of a direct ID, and designed the fix. Created a Sitecore component that stores multi-environment scripts in a key-value store, with settings to filter them by page.",
   },
   {
     role: "Software Engineer Intern",
     org: "Blue Cross Blue Shield of Arizona",
     period: "May to Nov 2025",
     summary:
-      "Replaced search logic copied across many search boxes with one shared hook that tags each search, so Coveo analytics show which box it came from. Built the Blue Card medical-policy router, which sends out-of-state members to the right page by their ID prefix. Fixed up the Prior Authorization Lookup page, with autocomplete fixes and results that print cleanly to PDF.",
+      "Consolidated the search logic of three sites' search boxes into one shared React hook, and tagged the three entry points so Coveo analytics show which box a search came from. Rebuilt the BlueCard medical-policy lookup in Next.js in one sprint, ahead of a Sitecore 8 migration deadline.",
   },
   {
     role: "Software Engineer Intern",
     org: "Blue Cross Blue Shield of Arizona",
     period: "May to Nov 2023",
     summary:
-      "Built the forgot-password flow with text and email codes and magic links, and kept sign-in in sync when a magic link opened in a new tab.",
+      "Built the Okta forgot-password flow with SMS and email codes, magic links and enrollment, and kept sign-in in sync across browser tabs.",
   },
 ]
 
