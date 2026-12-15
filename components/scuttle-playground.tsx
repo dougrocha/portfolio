@@ -196,6 +196,9 @@ export function ScuttlePlayground() {
         if (cancelled) return dispose(db)
         dbRef.current = db
         setStatus("ready")
+        // Opens with rows on screen, unless someone has already started typing.
+        const first = examples[0].sql
+        if (editorRef.current?.value === first) void run(first)
       },
       () => !cancelled && setStatus("failed")
     )
@@ -241,15 +244,9 @@ export function ScuttlePlayground() {
     setNotice("Sample data restored.")
   }
 
-  function loadExample(query: string) {
-    setSql(query)
-    // On touch screens, focusing would pop up the keyboard over the results.
-    if (window.matchMedia("(pointer: fine)").matches) editorRef.current?.focus()
-  }
-
   if (status === "failed") {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <p role="alert" className="p-4 text-sm text-destructive">
         The database couldn&apos;t start in this browser. WebAssembly may be
         turned off.
       </p>
@@ -259,33 +256,31 @@ export function ScuttlePlayground() {
   const ready = status === "ready"
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-        {tables.map((table) => (
-          <p key={table.name}>
-            <span className="font-mono text-foreground">{table.name}</span> (
-            {table.columns.join(", ")})
-            {table.primaryKey && <>, keyed on {table.primaryKey}</>}
-          </p>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
+    <div className="divide-y">
+      <div
+        role="group"
+        aria-label="Example queries"
+        className="flex gap-x-4 gap-y-1 overflow-x-auto px-4 py-3 whitespace-nowrap sm:flex-wrap"
+      >
         {examples.map((example) => (
-          <Button
+          <button
             key={example.label}
-            variant="outline"
-            size="sm"
+            type="button"
             disabled={!ready}
-            onClick={() => loadExample(example.sql)}
+            aria-pressed={sql === example.sql}
+            onClick={() => {
+              setSql(example.sql)
+              run(example.sql)
+            }}
+            className="quiet-link underline-offset-4 aria-pressed:text-foreground aria-pressed:underline"
           >
             {example.label}
-          </Button>
+          </button>
         ))}
       </div>
 
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col"
         onSubmit={(event) => {
           event.preventDefault()
           run(sql)
@@ -306,10 +301,12 @@ export function ScuttlePlayground() {
             }
           }}
           spellCheck={false}
-          rows={4}
-          className="font-mono"
+          autoCapitalize="off"
+          autoCorrect="off"
+          rows={2}
+          className="rounded-none border-0 px-4 py-3 font-mono focus-visible:ring-inset"
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-2 pb-3">
           <Button
             type="submit"
             disabled={!ready}
@@ -356,7 +353,8 @@ export function ScuttlePlayground() {
         </div>
       </form>
 
-      <div className="flex flex-col gap-4">
+      {/* Tall enough for the first result, so the page below holds still. */}
+      <div className="flex min-h-72 flex-col gap-4 px-4 py-3 sm:min-h-64">
         <p
           role="status"
           className={cn(
@@ -386,9 +384,9 @@ export function ScuttlePlayground() {
               output.change.after.length > 0) &&
             (["before", "after"] as const).map((when) => (
               <div key={when} className="flex flex-col gap-2">
-                <h2 className="text-sm font-title text-muted-foreground capitalize">
+                <h3 className="text-sm font-title text-muted-foreground capitalize">
                   {when}
-                </h2>
+                </h3>
                 {output.change![when].length > 0 ? (
                   <ResultTable
                     columns={output.change!.columns}
@@ -404,20 +402,35 @@ export function ScuttlePlayground() {
         </div>
         {showPlan && result?.plan && (
           <div className="mt-4 flex flex-col gap-2">
-            <h2 className="text-sm font-title text-muted-foreground">Plan</h2>
+            <h3 className="text-sm font-title text-muted-foreground">Plan</h3>
             <pre className="overflow-x-auto rounded-lg bg-muted p-3 font-mono text-sm">
               {result.plan}
             </pre>
           </div>
         )}
       </div>
+
+      <details className="px-4 py-3 text-sm text-muted-foreground">
+        <summary className="w-fit cursor-pointer rounded-sm focus-ring hover:text-foreground">
+          Tables you can query
+        </summary>
+        <div className="flex flex-col gap-1 pt-2">
+          {tables.map((table) => (
+            <p key={table.name}>
+              <span className="font-mono text-foreground">{table.name}</span> (
+              {table.columns.join(", ")})
+              {table.primaryKey && <>, keyed on {table.primaryKey}</>}
+            </p>
+          ))}
+        </div>
+      </details>
     </div>
   )
 }
 
 function ResultTable({ columns, rows }: { columns: string[]; rows: Cell[][] }) {
   return (
-    <div className="scroll-shadow-x overflow-hidden rounded-lg border">
+    <div className="scroll-shadow-x -mx-4 border-t [&_td]:first:pl-4 [&_th]:first:pl-4">
       <Table>
         <TableHeader>
           <TableRow>

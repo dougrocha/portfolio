@@ -12,6 +12,7 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "build:scuttle": "./scripts/build-scuttle.sh",
+    "build:reflow": "./scripts/build-reflow.sh",
     "preview": "./scripts/preview.sh"
   },
   "dependencies": {

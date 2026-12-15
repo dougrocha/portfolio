@@ -5,6 +5,7 @@ import { DemoCue, ProjectList } from "@/components/project-list"
 import { Section } from "@/components/section"
 import { buttonVariants } from "@/components/ui/button"
 import {
+  builtWith,
   education,
   experience,
   links,
@@ -157,8 +158,7 @@ function FeaturedProject({ project }: { project: Project }) {
       <div className="flex flex-col gap-1">
         <h3 className="text-xl font-title">{project.name}</h3>
         <p className="text-muted-foreground">
-          <DemoCue />
-          {[...project.languages, project.kind].join(", ")}
+          <DemoCue />, {builtWith(project)}
         </p>
       </div>
       <p className="max-w-prose">

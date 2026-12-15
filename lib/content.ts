@@ -25,6 +25,9 @@ export type Project = {
   name: string
   /** Main language first. */
   languages: string[]
+  /** Other things it is built with, shown after the languages. */
+  tools?: string[]
+  /** What it is, as a noun. Only the SQL demos show it. */
   kind: string
   summary: string
   href: string
@@ -36,16 +39,28 @@ export const projects: Project[] = [
   {
     name: "Scuttle DB",
     languages: ["Rust"],
-    kind: "Systems",
+    tools: ["WebAssembly"],
+    kind: "Database",
     summary:
       "A relational database written from scratch, with its own SQL parser, planner, indexes and page-based storage.",
     href: "/projects/scuttle-db",
     demo: true,
   },
   {
+    name: "Reflow",
+    languages: ["Python", "TypeScript"],
+    tools: ["React"],
+    kind: "Document AI",
+    summary:
+      "Turns PDFs into accessible HTML, with a viewer any site can add with one script.",
+    href: "/projects/reflow",
+    demo: true,
+  },
+  {
     name: "Veil",
     languages: ["Odin", "Slang"],
-    kind: "Graphics",
+    tools: ["Vulkan"],
+    kind: "Renderer",
     summary:
       "Vulkan 1.4 renderer with clustered lighting, cascaded shadows and Slang shaders that hot-reload.",
     href: "https://github.com/dougrocha/veil",
@@ -53,7 +68,7 @@ export const projects: Project[] = [
   {
     name: "Markdown Language Server",
     languages: ["Rust"],
-    kind: "Tooling",
+    kind: "Language server",
     summary: "Language server for Markdown notes with wiki links.",
     href: "https://github.com/dougrocha/rust_markdown_lsp_server",
   },
@@ -61,13 +76,14 @@ export const projects: Project[] = [
     name: "keytrack.nvim",
     languages: ["Lua"],
     kind: "Neovim plugin",
-    summary: "Find the keymaps you never use.",
+    summary: "Neovim plugin that finds the keymaps you never use.",
     href: "https://github.com/dougrocha/keytrack.nvim",
   },
   {
     name: "Fala",
     languages: ["Odin"],
-    kind: "Inference",
+    tools: ["llama.cpp"],
+    kind: "Inference server",
     summary:
       "LLM inference server on llama.cpp, built to learn batching, the KV cache and streaming.",
     href: "https://github.com/dougrocha/fala",
@@ -75,7 +91,7 @@ export const projects: Project[] = [
   {
     name: "Quanty",
     languages: ["TypeScript"],
-    kind: "Full stack",
+    kind: "Discord bot",
     summary:
       "Discord bot with moderation and fun commands, configured from a web dashboard.",
     href: "https://github.com/dougrocha/quanty",
@@ -83,21 +99,21 @@ export const projects: Project[] = [
   {
     name: "Forms",
     languages: ["TypeScript"],
-    kind: "Full stack",
+    kind: "Web app",
     summary: "Form builder with shareable links and response stats.",
     href: "https://github.com/dougrocha/form_builder",
   },
   {
     name: "Rust Text Editor",
     languages: ["Rust"],
-    kind: "TUI",
+    kind: "Text editor",
     summary: "Vim-style modal editor for the terminal.",
     href: "https://github.com/dougrocha/rust_text_editor",
   },
   {
     name: "Kura",
     languages: ["Rust"],
-    kind: "TUI",
+    kind: "Terminal app",
     summary:
       "Tagged meme library for the terminal, built on my own TUI framework.",
     href: "https://github.com/dougrocha/kura",
@@ -105,19 +121,25 @@ export const projects: Project[] = [
   {
     name: "Meka",
     languages: ["TypeScript"],
-    kind: "Full stack",
-    summary: "Track and share mechanical keyboard builds.",
+    kind: "Web app",
+    summary: "Web app to track and share mechanical keyboard builds.",
     href: "https://github.com/dougrocha/KeyboardTracker",
   },
   {
     name: "Dotfiles",
     languages: [],
+    tools: ["Linux", "Hyprland"],
     kind: "Config",
     summary:
       "My Linux desktop setup, linked into place by a small Odin program.",
     href: "https://github.com/dougrocha/dotfiles",
   },
 ]
+
+/** The label a project carries in every list. */
+export function builtWith({ languages, tools = [] }: Project) {
+  return [...languages, ...tools].join(", ")
+}
 
 export type CraftEntry = {
   title: string

@@ -52,12 +52,13 @@ export const tables = [
   { name: "skills", columns: ["name", "kind", "at_work"], primaryKey: "name" },
 ]
 
+/** The first one runs when the playground opens. */
 export const examples = [
-  { label: "All projects", sql: "SELECT * FROM projects" },
   {
     label: "Rust projects",
     sql: "SELECT name, kind FROM projects WHERE language = 'Rust'",
   },
+  { label: "All projects", sql: "SELECT * FROM projects" },
   {
     label: "Count by language",
     sql: "SELECT language, COUNT(*) AS total FROM project_languages GROUP BY language ORDER BY total DESC",

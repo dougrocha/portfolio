@@ -5,6 +5,7 @@ import Link from "next/link"
 
 import { projects } from "@/lib/content"
 import {
+  columns as shownColumns,
   filterResult,
   filters,
   seedStatements,
@@ -12,8 +13,7 @@ import {
   type QueryResult,
 } from "@/lib/project-query"
 import { createDatabase, dispose, type Db } from "@/lib/scuttle-db"
-import build from "@/lib/scuttle/build.json"
-import { ExternalCue } from "@/components/project-list"
+import { ProjectRow } from "@/components/project-list"
 import { cn } from "@/lib/utils"
 import { Kbd } from "@/components/ui/kbd"
 
@@ -519,8 +519,7 @@ function StatusText({
             >
               Scuttle DB
             </Link>{" "}
-            <span className="font-mono text-sm">{build.commit}</span> on your
-            device.
+            on your device.
           </span>
         </>
       )
@@ -547,7 +546,7 @@ function qualify(column: string, fromClause: string) {
   return `${PROJECTS_ALIAS.exec(fromClause)?.[1] ?? "projects"}.${column}`
 }
 
-const PROJECT_COLUMNS = ["name", "language", "kind", "summary"]
+const PROJECT_COLUMNS: string[] = [...shownColumns, "language", "kind"]
 
 /**
  * Hidden for results with other columns (aggregates, aliases), where adding
@@ -561,7 +560,7 @@ function MissingColumns({
   onAdd: (column: string) => void
 }) {
   const selected = columns.map((column) => column.toLowerCase())
-  const missing = PROJECT_COLUMNS.filter((column) => !selected.includes(column))
+  const missing = shownColumns.filter((column) => !selected.includes(column))
   if (
     missing.length === 0 ||
     selected.some((column) => !PROJECT_COLUMNS.includes(column))
@@ -629,7 +628,6 @@ function ResultItem({
   const project =
     nameAt >= 0 ? projectByName.get(String(row[nameAt])) : undefined
   const lead = leadColumn(columns)
-  const external = project ? !project.href.startsWith("/") : false
 
   const cells = columns.map((column, i) => ({
     column,
@@ -646,24 +644,26 @@ function ResultItem({
 
   const body = (
     <>
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 className="font-title">
-          <span className="sr-only">{cells[lead].column}: </span>
-          {cells[lead].text}
-        </h2>
-        {short.length > 0 && (
-          <p className="text-muted-foreground">
-            {short.map((cell, n) => (
-              <React.Fragment key={cell.key}>
-                {n > 0 && ", "}
-                <span className="sr-only">{cell.column}: </span>
-                {cell.text}
-              </React.Fragment>
-            ))}
-          </p>
-        )}
-        {external && <ExternalCue />}
-      </div>
+      <ProjectRow
+        headingLevel="h2"
+        name={
+          <>
+            <span className="sr-only">{cells[lead].column}: </span>
+            {cells[lead].text}
+          </>
+        }
+        project={project}
+        label={
+          short.length > 0 &&
+          short.map((cell, n) => (
+            <React.Fragment key={cell.key}>
+              {n > 0 && ", "}
+              <span className="sr-only">{cell.column}: </span>
+              {cell.text}
+            </React.Fragment>
+          ))
+        }
+      />
       {summaries.map((cell) => (
         <p key={cell.key} className="text-muted-foreground">
           <span className="sr-only">{cell.column}: </span>

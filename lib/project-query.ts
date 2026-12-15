@@ -1,4 +1,4 @@
-import { projects } from "@/lib/content"
+import { builtWith, projects } from "@/lib/content"
 import { sqlText } from "@/lib/scuttle-db"
 
 export type Cell = string | number | boolean | null
@@ -19,6 +19,7 @@ type SeedRow = {
   language: string | null
   languages: string[]
   kind: string
+  tools: string
   summary: string
   demo: boolean
   position: number
@@ -26,10 +27,10 @@ type SeedRow = {
 
 function filterSql(clause: Clause | undefined) {
   if (clause?.column === "language") {
-    return `SELECT p.name, p.language, p.kind, p.summary FROM projects p JOIN project_languages l ON l.project = p.name WHERE l.language = ${sqlText(clause.value)} ORDER BY p.position`
+    return `SELECT p.name, p.tools, p.summary FROM projects p JOIN project_languages l ON l.project = p.name WHERE l.language = ${sqlText(clause.value)} ORDER BY p.position`
   }
   const where = clause?.column === "demo" ? " WHERE demo = true" : ""
-  return `SELECT name, language, kind, summary FROM projects${where} ORDER BY position`
+  return `SELECT name, tools, summary FROM projects${where} ORDER BY position`
 }
 
 function describe(id: string, label: string, clause?: Clause): Filter {
@@ -41,6 +42,7 @@ export const seedRows: SeedRow[] = projects.map((project, position) => ({
   language: project.languages[0] ?? null,
   languages: project.languages,
   kind: project.kind,
+  tools: builtWith(project),
   summary: project.summary,
   demo: project.demo ?? false,
   position,
@@ -48,7 +50,7 @@ export const seedRows: SeedRow[] = projects.map((project, position) => ({
 
 export const filters: Filter[] = [
   describe("all", "All"),
-  ...["Rust", "Odin", "TypeScript", "Lua"].map((language) =>
+  ...["Rust", "Odin", "TypeScript", "Python", "Lua"].map((language) =>
     describe(language.toLowerCase(), language, {
       column: "language",
       value: language,
@@ -64,11 +66,11 @@ function matches(clause: Clause | undefined, row: SeedRow) {
 }
 
 export const seedStatements = [
-  "CREATE TABLE projects (name TEXT, language TEXT, kind TEXT, summary TEXT, demo BOOL, position INT)",
+  "CREATE TABLE projects (name TEXT, language TEXT, kind TEXT, tools TEXT, summary TEXT, demo BOOL, position INT)",
   `INSERT INTO projects VALUES ${seedRows
     .map(
       (row) =>
-        `(${sqlText(row.name)}, ${sqlText(row.language)}, ${sqlText(row.kind)}, ${sqlText(row.summary)}, ${row.demo}, ${row.position})`
+        `(${sqlText(row.name)}, ${sqlText(row.language)}, ${sqlText(row.kind)}, ${sqlText(row.tools)}, ${sqlText(row.summary)}, ${row.demo}, ${row.position})`
     )
     .join(", ")}`,
   "CREATE TABLE project_languages (project TEXT, language TEXT)",
@@ -81,7 +83,8 @@ export const seedStatements = [
     .join(", ")}`,
 ]
 
-const columns = ["name", "language", "kind", "summary"] as const
+/** What every filter selects. */
+export const columns = ["name", "tools", "summary"] as const
 
 export function filterResult(filter: Filter): QueryResult {
   return {

@@ -16,6 +16,8 @@
     "build/**",
     "next-env.d.ts",
     "lib/scuttle/**",
+    "public/embed/**",
+    "public/reflow/**",
     "public/pdf.worker.min.mjs"
   ],
   "rules": {

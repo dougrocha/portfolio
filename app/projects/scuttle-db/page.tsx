@@ -1,11 +1,12 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 
+import { DetailList } from "@/components/detail-list"
+import { Demo, ProjectPage } from "@/components/project-page"
 import { ScuttlePlayground } from "@/components/scuttle-playground"
+import { Section } from "@/components/section"
 import { alternates, openGraph } from "@/lib/metadata"
 import build from "@/lib/scuttle/build.json"
-
-const REPO = "https://github.com/dougrocha/scuttle-db"
 
 export const metadata: Metadata = {
   title: "Scuttle DB",
@@ -17,60 +18,55 @@ export const metadata: Metadata = {
 
 export default function ScuttleDbPage() {
   return (
-    <div className="flex flex-col gap-10 pt-8">
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-title tracking-tight">Scuttle DB</h1>
-          <p className="max-w-prose text-lg">
-            A relational database I wrote from scratch in Rust, running in your
-            browser through WebAssembly. There is no server, and nothing is
-            saved.
+    <ProjectPage
+      name="Scuttle DB"
+      source="https://github.com/dougrocha/scuttle-db"
+      summary="A relational database I wrote from scratch in Rust. It runs in your browser through WebAssembly."
+    >
+      <Demo
+        hint="Pick an example, or write your own SQL and run it."
+        note="The database runs in this tab. There is no server, and nothing is saved."
+      >
+        <ScuttlePlayground />
+      </Demo>
+
+      <Section title="How it works">
+        <div className="flex max-w-prose flex-col gap-3">
+          <p>
+            SQL goes through my own lexer, parser and planner, and the rows live
+            in 8 KB pages. There is no SQL or storage library underneath.
           </p>
-        </div>
-        <div className="flex max-w-prose flex-col gap-3 text-muted-foreground">
           <p>
             Primary keys are enforced. Selective lookups, UPDATEs and DELETEs
             find their rows through an index instead of scanning the table, and
-            an <code className="font-mono text-foreground">ORDER BY</code> on an
-            indexed column reads the index in order instead of sorting. Prefix a
-            query with{" "}
-            <code className="font-mono text-foreground">EXPLAIN</code> to see
+            an <code className="font-mono text-[0.9em]">ORDER BY</code> on an
+            indexed column can read the index instead of sorting. Prefix a query
+            with <code className="font-mono text-[0.9em]">EXPLAIN</code> to see
             which plan the planner picked.
           </p>
           <p>
             It also runs the{" "}
-            <Link href="/projects" className="text-link text-foreground">
+            <Link href="/projects" className="text-link">
               project list
             </Link>
             , where you can filter this site&apos;s projects with SQL.
           </p>
-          <p>
-            Queries run on{" "}
-            <a
-              href={`${REPO}/tree/${build.branch}`}
-              className="text-link font-mono text-foreground"
-            >
-              {build.branch}
-            </a>{" "}
-            (
-            <a
-              href={`${REPO}/commit/${build.commit}`}
-              className="text-link font-mono text-foreground"
-            >
-              {build.commit}
-            </a>
-            ), compiled to a{" "}
-            <span className="tabular-nums">
-              {Math.round(build.bytes / 1024)}
-            </span>{" "}
-            KB WebAssembly file.{" "}
-            <a href={REPO} className="text-link text-foreground">
-              Source on GitHub
-            </a>
-          </p>
         </div>
-      </div>
-      <ScuttlePlayground />
-    </div>
+      </Section>
+
+      <Section title="Built with">
+        <DetailList
+          items={[
+            { label: "Engine", value: "Rust, serde, strum, crc32fast" },
+            { label: "Errors", value: "thiserror, miette" },
+            { label: "Browser", value: "WebAssembly, wasm-bindgen" },
+            {
+              label: "Size",
+              value: `${Math.round(build.bytes / 1024)} KB for the whole engine`,
+            },
+          ]}
+        />
+      </Section>
+    </ProjectPage>
   )
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 
+import { DetailList } from "@/components/detail-list"
 import { Section } from "@/components/section"
 import { craft, setup, type CraftEntry } from "@/lib/content"
 import { alternates, openGraph } from "@/lib/metadata"
@@ -38,14 +39,7 @@ export default function CraftPage() {
       ))}
 
       <Section title="Setup">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          {setup.map((item) => (
-            <div key={item.label} className="contents">
-              <dt className="text-muted-foreground">{item.label}</dt>
-              <dd>{item.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <DetailList items={setup} />
       </Section>
     </div>
   )
