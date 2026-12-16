@@ -84,23 +84,15 @@ export default function KuraPage() {
       <Section title="How it works">
         <div className="flex max-w-prose flex-col gap-3">
           <p>
-            The three apps share one Rust core for storage, search and sync. The
-            iPhone and Mac apps are written in SwiftUI and talk to a small Rust
-            server. On iPhone, that server runs inside the app.
+            The three apps share one Rust core for storage, search and sync.
           </p>
           <p>
-            Devices sync directly with each other over Tailscale, so sync works
-            away from home. Computers on your Tailscale account pair without a
-            code. Other devices pair with a QR code. On the same Wi-Fi, you
-            don&apos;t need Tailscale. There is no Kura account and no cloud.
-          </p>
-          <p>
-            If two devices rename the same GIF, the newer name wins. If each
-            adds a tag, Kura keeps both tags. I wrote that sync code for{" "}
+            Devices sync directly with each other over Tailscale or the same
+            Wi-Fi, using the sync code I wrote for{" "}
             <Link href="/projects/scuttle-db" className="text-link">
               Scuttle DB
             </Link>
-            , my database.
+            .
           </p>
         </div>
       </Section>
