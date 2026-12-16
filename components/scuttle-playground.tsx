@@ -32,12 +32,16 @@ type Transaction = Map<string, Snapshot> | null
 
 type Step = { statement: string; output: Output; summary: string }
 
-/** The plan comes from the last statement run; `ms` sums every statement. */
+/**
+ * The plan comes from the last statement run; `ms` sums every statement.
+ * `example` is the example's SQL when it ran on fresh data, so its note holds.
+ */
 type RunResult = {
   steps: Step[]
   plan: string | null
   ms: number
   transaction: Transaction
+  example?: string
 }
 
 const subscribeNever = () => () => {}
@@ -83,7 +87,7 @@ function describe(statement: string, output: Output) {
 function summarize({ steps, ms, transaction }: RunResult) {
   const last = steps.at(-1)
   if (!last || last.output.kind === "error") return ""
-  const open = transaction ? " The transaction is still open." : ""
+  const open = transaction ? " COMMIT keeps it, ROLLBACK undoes it." : ""
   return `${last.summary} in ${formatDuration(ms)}.${open}`
 }
 
@@ -167,8 +171,36 @@ function failure(
 const CRASH_MESSAGE =
   "That query crashed the database, so it restarted with the sample data."
 
+/** A query can exhaust WebAssembly's own stack, which nothing here can undo. */
+const DEAD_MESSAGE =
+  "That query crashed the database and it couldn't restart. Reload the page to go on."
+
 function hasBody(output: Output) {
   return output.kind !== "done" && output.kind !== "affected"
+}
+
+/**
+ * What to look for in the example's result. Every note sits in the same grid
+ * cell, so the space is as tall as the longest one at any width, and the box
+ * holds still when the note changes or goes away.
+ */
+function ExampleNote({ note }: { note: string | undefined }) {
+  return (
+    <div className="grid text-sm">
+      {examples.map((example) => (
+        <p
+          key={example.label}
+          aria-hidden="true"
+          className="invisible col-start-1 row-start-1"
+        >
+          {example.note}
+        </p>
+      ))}
+      <p aria-live="polite" className="col-start-1 row-start-1">
+        {note}
+      </p>
+    </div>
+  )
 }
 
 export function ScuttlePlayground() {
@@ -177,6 +209,8 @@ export function ScuttlePlayground() {
   const [result, setResult] = React.useState<RunResult | null>(null)
   const [notice, setNotice] = React.useState("")
   const [showPlan, setShowPlan] = React.useState(false)
+  /** Keys the output, so a repeated error is announced again. */
+  const [runId, setRunId] = React.useState(0)
   const transactionRef = React.useRef<Transaction>(null)
   /** Runs and resets take turns, so a query sent mid-reset gets the fresh data. */
   const queueRef = React.useRef<Promise<void>>(Promise.resolve())
@@ -186,13 +220,15 @@ export function ScuttlePlayground() {
   function show(next: RunResult) {
     transactionRef.current = next.transaction
     setResult(next)
+    setRunId((id) => id + 1)
     setNotice("")
   }
 
   const { dbRef, failed, restart } = useScuttle(seedStatements, (db) => {
     setReady(true)
     // Opens with rows on screen, unless someone has already started typing.
-    if (sql === examples[0].sql) show(execute(db, sql, null))
+    if (sql === examples[0].sql)
+      show({ ...execute(db, sql, null), example: sql })
   })
 
   function enqueue(task: () => Promise<void>) {
@@ -206,19 +242,26 @@ export function ScuttlePlayground() {
   }
 
   function run(query: string, { fresh = false } = {}) {
-    if (splitStatements(query).length === 0) return
-    setSql(query)
+    if (splitStatements(query).length === 0) {
+      setNotice("There is no SQL to run.")
+      return
+    }
     enqueue(async () => {
       if (fresh) await startOver()
       const db = dbRef.current
       if (!db) return
       const transaction = transactionRef.current
       try {
-        show(execute(db, query, transaction))
+        const result = execute(db, query, transaction)
+        show(fresh ? { ...result, example: query } : result)
       } catch (error) {
         if (!(error instanceof CrashedError)) throw error
-        await startOver()
-        show(failure(query, CRASH_MESSAGE, null))
+        try {
+          await startOver()
+          show(failure(query, CRASH_MESSAGE, null))
+        } catch {
+          show(failure(query, DEAD_MESSAGE, null))
+        }
       }
     })
   }
@@ -245,26 +288,36 @@ export function ScuttlePlayground() {
   const lastKind = steps.at(-1)?.output.kind
   // An EXPLAIN already shows its plan as the result.
   const canShowPlan = lastKind !== "error" && lastKind !== "plan"
+  // Gone once the SQL is edited or run again, when it may no longer be true.
+  const note = examples.find(
+    (example) => example.sql === sql && example.sql === result?.example
+  )?.note
 
   return (
     <div className="divide-y">
-      <div
-        role="group"
-        aria-label="Example queries"
-        className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3"
-      >
-        {examples.map((example) => (
-          <button
-            key={example.label}
-            type="button"
-            disabled={!ready}
-            aria-pressed={sql === example.sql}
-            onClick={() => run(example.sql, { fresh: true })}
-            className="quiet-link underline-offset-4 aria-pressed:text-foreground aria-pressed:underline"
-          >
-            {example.label}
-          </button>
-        ))}
+      <div className="flex flex-col gap-2 px-4 py-3">
+        <div
+          role="group"
+          aria-label="Example queries"
+          className="flex flex-wrap gap-x-5 gap-y-1"
+        >
+          {examples.map((example) => (
+            <button
+              key={example.label}
+              type="button"
+              disabled={!ready}
+              aria-pressed={sql === example.sql}
+              onClick={() => {
+                setSql(example.sql)
+                run(example.sql, { fresh: true })
+              }}
+              className="quiet-link underline-offset-4 aria-pressed:text-foreground aria-pressed:underline"
+            >
+              {example.label}
+            </button>
+          ))}
+        </div>
+        <ExampleNote note={note} />
       </div>
 
       <form
@@ -357,7 +410,7 @@ export function ScuttlePlayground() {
         </p>
         {shown.map(({ statement, output }, i) => (
           <div
-            key={i}
+            key={`${runId}-${i}`}
             role={output.kind === "error" ? "alert" : undefined}
             className={cn(output.kind === "error" && "first-of-type:pt-3")}
           >
@@ -390,6 +443,9 @@ export function ScuttlePlayground() {
         )}
         {showPlan && result && canShowPlan && (
           <div className="border-t px-4 py-3">
+            <h3 className="pb-1 font-mono text-sm text-muted-foreground">
+              Plan
+            </h3>
             <ScuttlePlan
               text={result.plan ?? "There is no plan for this statement."}
             />

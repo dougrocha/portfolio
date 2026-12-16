@@ -25,7 +25,7 @@ export default function ReflowPage() {
     >
       <Demo
         hint="Pick a PDF. It opens here as a web page."
-        note="I converted these ahead of time. They are plain links, so opening one in a new tab still gets the original PDF."
+        note="I converted these ahead of time with rules alone. A new tab still opens the original PDF."
       >
         <ul className="grid gap-6 p-4 sm:grid-cols-3 sm:p-6">
           {reflowDocuments.map((document) => (
@@ -49,7 +49,7 @@ export default function ReflowPage() {
                     {document.name}
                   </span>
                   <span className="text-sm text-muted-foreground">
-                    PDF, {document.pages} pages. {document.note}
+                    {document.pages} pages. {document.note}
                   </span>
                 </span>
               </a>
@@ -61,16 +61,10 @@ export default function ReflowPage() {
       <Section title="How it works">
         <div className="flex max-w-prose flex-col gap-3">
           <p>
-            The converter finds the headings, lists, tables, figures and form
-            fields in a PDF and works out the reading order. It is built to meet
-            WCAG 2.1 AA, and anything it is unsure about goes on a list for a
-            person to check.
+            It aims for WCAG 2.1 AA and flags anything a person should check.
           </p>
           <p>
-            Rules do most of the work. Hard pages can go to layout models, and a
-            vision model running locally can settle form labels and headings or
-            draft alt text for a person to check. I benchmarked seven local
-            models for that job. The PDFs above use the rules alone.
+            Harder PDFs can also go to layout models or a local vision model.
           </p>
         </div>
       </Section>

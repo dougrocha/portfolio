@@ -55,29 +55,44 @@ export const tables = [
   { name: "gifs", columns: ["hash", "name", "tags"], primaryKey: "hash" },
 ]
 
-/** The first one runs when the playground opens. */
+/**
+ * The first one runs when the playground opens. `note` says what to look for in
+ * the result, and only shows while that result is on screen.
+ */
 export const examples = [
   {
     label: "Rust projects",
     sql: "SELECT name, kind FROM projects WHERE language = 'Rust'",
+    note: `There is no index on language, so it read all ${projects.length} projects to find these.`,
   },
   {
-    label: "Join and count",
+    // The planner takes an index when it finds under a tenth of the rows, so
+    // this needs at least 10 projects.
+    label: "Find by index",
+    sql: "EXPLAIN ANALYZE SELECT kind FROM projects WHERE name = 'Kura'",
+    note: `The primary key on name has an index, so the IndexScan read 1 row instead of all ${projects.length}.`,
+  },
+  {
+    label: "Join",
     sql: `SELECT l.language, COUNT(*) AS total
 FROM project_languages l JOIN skills s ON s.name = l.language
 WHERE s.at_work = false GROUP BY l.language ORDER BY total DESC`,
+    note: "Two tables joined: languages I use outside work, by number of projects.",
   },
   {
     label: "Add a tag",
     sql: "UPDATE gifs SET tags = tags + 'classic' WHERE hash = 'a1'",
+    note: "If two devices each added a tag, a sync would keep both.",
   },
   {
     label: "Duplicate key",
     sql: "INSERT INTO skills VALUES ('Rust', 'language', false)",
+    note: "The primary key refused a second Rust row, so nothing was added.",
   },
   {
-    label: "Delete every GIF",
+    label: "Undo a delete",
     sql: "BEGIN;\nDELETE FROM gifs",
+    note: "Nothing is gone until COMMIT: press ROLLBACK and all three GIFs come back.",
   },
 ]
 
@@ -93,28 +108,3 @@ export function splitStatements(sql: string) {
   }
   return statements.map((s) => s.trim()).filter(Boolean)
 }
-
-const FRAMES = [
-  151, 19, 136, 67, 160, 172, 104, 101, 47, 70, 10, 135, 146, 18, 42, 4, 24, 91,
-  133, 175, 71, 30, 153, 29, 68, 7, 149, 122, 156, 119, 90, 66, 36, 88, 126, 32,
-  155, 169, 105, 116, 137, 5, 162, 85, 157, 33, 164, 3, 179, 97, 128, 14, 140,
-  166, 112, 98, 114, 2, 55, 95, 110, 84, 31, 171, 59, 25, 16, 60, 82, 147, 152,
-  54, 17, 46, 78, 6, 158, 180, 22, 61, 83, 127, 74, 75, 141, 12, 121, 167, 13,
-  142, 125, 92, 96, 15, 39, 173, 154, 11, 87, 80, 132, 34, 37, 144, 27, 109,
-  143, 102, 161, 150, 174, 113, 72, 99, 53, 106, 28, 73, 64, 40, 178, 159, 35,
-  51, 21, 65, 118, 86, 45, 48, 8, 120, 26, 57, 69, 77, 177, 163, 123, 103, 79,
-  134, 43, 62, 44, 23, 49, 124, 50, 56, 168, 139, 89, 100, 107, 145, 81, 20,
-  176, 148, 76, 111, 9, 115, 170, 63, 41, 138, 108, 117, 93, 130, 131, 58, 94,
-  129, 38, 52, 165, 1,
-]
-
-/** A table big enough for the planner to have a choice. `id` is the stored order. */
-export const library = FRAMES.map((frames, i) => ({ id: i + 1, frames }))
-
-export const librarySeed = [
-  "CREATE TABLE library (id INT PRIMARY KEY, frames INT)",
-  `INSERT INTO library VALUES ${library
-    .map(({ id, frames }) => `(${id}, ${frames})`)
-    .join(", ")}`,
-  "CREATE INDEX by_frames ON library (frames)",
-]

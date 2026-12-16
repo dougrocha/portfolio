@@ -36,11 +36,6 @@ export function writeTarget(statement: string) {
   return match ? (match[1] ?? match[2] ?? match[3]) : null
 }
 
-/** For SQL written in this repo. Anything a visitor types goes through `runStatement`. */
-export function select(db: Db, sql: string): Snapshot {
-  return JSON.parse(db.run(sql))
-}
-
 function primaryKeyOf(table: string) {
   return tables.find(({ name }) => name === table)?.primaryKey ?? null
 }

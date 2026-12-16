@@ -17,8 +17,8 @@ set -euo pipefail
 # The order here is the order on the page.
 slugs=(civics-test fw9 antibiotics-brochure)
 
-civics_url="https://www.uscis.gov/sites/default/files/document/questions-and-answers/100q.pdf"
-civics_sha256="a19050dcb6f64f97596c75089459de3a5ff8a84606924b26f149669ac7c4a379"
+civics_url="https://www.uscis.gov/sites/default/files/document/questions-and-answers/2025-Civics-Test-128-Questions-and-Answers.pdf"
+civics_sha256="f280608c0fb6dc1eba344b4746a7ba52d02fe411fba30cedd4371819f0abe11c"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 

@@ -186,7 +186,7 @@ function OutputTable({
 }) {
   return (
     <>
-      <Table className="border-t [&_td]:pr-4 [&_tr>:first-child]:pl-4">
+      <Table className="border-t max-sm:[&_td]:pr-1 sm:[&_td]:pr-4 max-sm:[&_th]:pr-1 [&_tr>:first-child]:pl-4">
         <TableHeader>
           <TableRow>
             {marked && (

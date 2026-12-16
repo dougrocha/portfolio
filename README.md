@@ -43,7 +43,7 @@ My resume PDF comes from a private repo. If you don't have access to it, you'll 
 | `components/` | Shared UI, with the base components in `components/ui/` |
 | `lib/content.ts` | Most of the site's text: projects, experience and links |
 | `lib/scuttle/` | Generated Scuttle DB files, so don't edit these by hand |
-| `public/reflow/`, `public/embed/` | Generated Reflow files, so don't edit these by hand either |
+| `lib/reflow/`, `public/reflow/`, `public/embed/` | Generated Reflow files, so don't edit these by hand either |
 | `scripts/` | The resume, Scuttle DB, Reflow and preview scripts |
 
 ## Update Scuttle DB
@@ -54,4 +54,4 @@ The Scuttle DB repo has to be on `main`, with no uncommitted changes, and match 
 
 ## Update Reflow
 
-`bun run build:reflow` builds from a copy of the Reflow repo at `../reflow`. Set `REFLOW_DIR` if yours is somewhere else. You also need [uv](https://docs.astral.sh/uv/). The Reflow repo has to be on `main` with no uncommitted changes, and match GitHub.
+`bun run build:reflow` builds from a copy of the Reflow repo at `../reflow`. Set `REFLOW_DIR` if yours is somewhere else. You also need [uv](https://docs.astral.sh/uv/) and an internet connection, because it downloads the fonts and one of the sample PDFs. The Reflow repo has to be on `main` with no uncommitted changes, and match GitHub.
