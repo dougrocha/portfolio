@@ -1,4 +1,4 @@
-import{ze,le,et,xa}from"/reflow/viewer/main-v7k2ctnh.js";async function g(e,o,t,n){let r=[];for(let i of e.chunks)for(let[c,a]of await t(i.href)){let m=ze(c,e.pages[c-1]?.label);r.push(`<div class="pg" id="p${c}" data-page="${c}"><p class="pg-label"><span>Page ${et(m)}</span></p>${n?xa(a,n):a}</div>`)}let d=await fetch(le(o,"assets/viewer.css",e.version)).then((i)=>i.ok?i.text():"").catch(()=>""),s=et(e.title),p=r.join(`
+import{ze,le,et,xa}from"/reflow/viewer/main-zzqfzt3n.js";async function g(e,o,t,n){let r=[];for(let i of e.chunks)for(let[c,a]of await t(i.href)){let m=ze(c,e.pages[c-1]?.label);r.push(`<div class="pg" id="p${c}" data-page="${c}"><p class="pg-label"><span>Page ${et(m)}</span></p>${n?xa(a,n):a}</div>`)}let d=await fetch(le(o,"assets/viewer.css",e.version)).then((i)=>i.ok?i.text():"").catch(()=>""),s=et(e.title),p=r.join(`
 `).replace(/(src|href)="\/(?!\/)/g,`$1="${location.origin}/`);return`<!doctype html>
 <html lang="${et(e.lang)}" dir="${et(e.dir)}">
 <head>
