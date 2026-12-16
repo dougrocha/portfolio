@@ -177,15 +177,6 @@ export function ProjectQuery() {
       if (!db || run !== runRef.current) return Boolean(db)
 
       const statement = toStatement(query)
-      // Scuttle DB panics on non-ASCII input, so stop it here instead of crashing.
-      if (/[^\x00-\x7F]/.test(statement)) {
-        setStatus({
-          kind: "error",
-          message:
-            "Scuttle DB only reads plain ASCII for now. Try the query without accents or symbols.",
-        })
-        return true
-      }
       try {
         const start = performance.now()
         const response = JSON.parse(db.run(statement))

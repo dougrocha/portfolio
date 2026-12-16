@@ -115,7 +115,7 @@ export const projects: Project[] = [
     languages: ["Rust"],
     kind: "Terminal app",
     summary:
-      "Tagged meme library for the terminal, built on my own TUI framework.",
+      "Tagged GIF library for the terminal, built on my own TUI framework.",
     href: "https://github.com/dougrocha/kura",
   },
   {
@@ -159,7 +159,7 @@ export const craft: { group: string; entries: CraftEntry[] }[] = [
       {
         title: "AI coding tools",
         date: "Oct 2026",
-        note: "Learning two new tools. T3 Code runs my coding agents while I learn to trust them with more of the work. Rex is Superlogical's new terminal multiplexer.",
+        note: "I'm learning two new tools. T3 Code runs my coding agents while I learn to trust them with more of the work. Rex is Superlogical's new terminal multiplexer.",
         links: [
           { label: "T3 Code", href: "https://github.com/pingdotgg/t3code" },
           { label: "Superlogical", href: "https://www.superlogical.com/" },

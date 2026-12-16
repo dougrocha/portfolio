@@ -36,6 +36,8 @@ export const seedStatements = [
         `(${sqlText(name)}, ${sqlText(kind)}, ${atWork})`
     )
     .join(", ")}`,
+  "CREATE TABLE gifs (hash TEXT PRIMARY KEY, name LWW TEXT NOT NULL, tags LWW SET<TEXT>)",
+  "INSERT INTO gifs VALUES ('a1', 'this is fine', '{dog,reaction}'), ('b2', 'cat vibing', '{cat,music}'), ('c3', 'surprised pikachu', '{pokemon,reaction}')",
 ]
 
 export const tables = [
@@ -50,6 +52,7 @@ export const tables = [
     primaryKey: null,
   },
   { name: "skills", columns: ["name", "kind", "at_work"], primaryKey: "name" },
+  { name: "gifs", columns: ["hash", "name", "tags"], primaryKey: "hash" },
 ]
 
 /** The first one runs when the playground opens. */
@@ -58,56 +61,60 @@ export const examples = [
     label: "Rust projects",
     sql: "SELECT name, kind FROM projects WHERE language = 'Rust'",
   },
-  { label: "All projects", sql: "SELECT * FROM projects" },
   {
-    label: "Count by language",
-    sql: "SELECT language, COUNT(*) AS total FROM project_languages GROUP BY language ORDER BY total DESC",
+    label: "Join and count",
+    sql: `SELECT l.language, COUNT(*) AS total
+FROM project_languages l JOIN skills s ON s.name = l.language
+WHERE s.at_work = false GROUP BY l.language ORDER BY total DESC`,
   },
   {
-    label: "Slang projects",
-    sql: "SELECT p.name, p.kind FROM projects p JOIN project_languages l ON l.project = p.name WHERE l.language = 'Slang'",
-  },
-  {
-    label: "Used at work",
-    sql: "SELECT name, kind FROM skills WHERE at_work = true ORDER BY name",
-  },
-  {
-    label: "Update a row",
-    sql: "UPDATE projects SET active = true WHERE name = 'Kura'",
-  },
-  {
-    label: "Explain a lookup",
-    sql: "EXPLAIN SELECT kind FROM projects WHERE name = 'Veil'",
-  },
-  {
-    label: "Explain a sort",
-    sql: "EXPLAIN SELECT name FROM projects ORDER BY name LIMIT 3",
-  },
-  {
-    label: "Explain an update",
-    sql: "EXPLAIN UPDATE projects SET active = true WHERE name = 'Kura'",
+    label: "Add a tag",
+    sql: "UPDATE gifs SET tags = tags + 'classic' WHERE hash = 'a1'",
   },
   {
     label: "Duplicate key",
     sql: "INSERT INTO skills VALUES ('Rust', 'language', false)",
   },
+  {
+    label: "Delete every GIF",
+    sql: "BEGIN;\nDELETE FROM gifs",
+  },
 ]
 
+/** Quoted text, a comment, a semicolon, or anything else. */
+const SQL_PART = /'[^']*'?|"[^"]*"?|--[^\n]*|;|[^'";-]+|-/g
+
+/** Drops comments, and keeps semicolons inside quotes. */
 export function splitStatements(sql: string) {
-  const statements: string[] = []
-  let current = ""
-  let quoted = false
-
-  for (const char of sql) {
-    if (char === "'") quoted = !quoted
-    if (char === ";" && !quoted) {
-      statements.push(current)
-      current = ""
-    } else {
-      current += char
-    }
+  const statements = [""]
+  for (const part of sql.match(SQL_PART) ?? []) {
+    if (part === ";") statements.push("")
+    else if (!part.startsWith("--")) statements[statements.length - 1] += part
   }
-  statements.push(current)
-
   return statements.map((s) => s.trim()).filter(Boolean)
 }
+
+const FRAMES = [
+  151, 19, 136, 67, 160, 172, 104, 101, 47, 70, 10, 135, 146, 18, 42, 4, 24, 91,
+  133, 175, 71, 30, 153, 29, 68, 7, 149, 122, 156, 119, 90, 66, 36, 88, 126, 32,
+  155, 169, 105, 116, 137, 5, 162, 85, 157, 33, 164, 3, 179, 97, 128, 14, 140,
+  166, 112, 98, 114, 2, 55, 95, 110, 84, 31, 171, 59, 25, 16, 60, 82, 147, 152,
+  54, 17, 46, 78, 6, 158, 180, 22, 61, 83, 127, 74, 75, 141, 12, 121, 167, 13,
+  142, 125, 92, 96, 15, 39, 173, 154, 11, 87, 80, 132, 34, 37, 144, 27, 109,
+  143, 102, 161, 150, 174, 113, 72, 99, 53, 106, 28, 73, 64, 40, 178, 159, 35,
+  51, 21, 65, 118, 86, 45, 48, 8, 120, 26, 57, 69, 77, 177, 163, 123, 103, 79,
+  134, 43, 62, 44, 23, 49, 124, 50, 56, 168, 139, 89, 100, 107, 145, 81, 20,
+  176, 148, 76, 111, 9, 115, 170, 63, 41, 138, 108, 117, 93, 130, 131, 58, 94,
+  129, 38, 52, 165, 1,
+]
+
+/** A table big enough for the planner to have a choice. `id` is the stored order. */
+export const library = FRAMES.map((frames, i) => ({ id: i + 1, frames }))
+
+export const librarySeed = [
+  "CREATE TABLE library (id INT PRIMARY KEY, frames INT)",
+  `INSERT INTO library VALUES ${library
+    .map(({ id, frames }) => `(${id}, ${frames})`)
+    .join(", ")}`,
+  "CREATE INDEX by_frames ON library (frames)",
+]

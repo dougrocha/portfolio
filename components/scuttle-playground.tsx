@@ -2,43 +2,47 @@
 
 import * as React from "react"
 
+import { ScuttleOutput, ScuttlePlan } from "@/components/scuttle-output"
 import { Button } from "@/components/ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
+import { useScuttle } from "@/hooks/use-scuttle"
+import type { Db } from "@/lib/scuttle-db"
 import {
   examples,
   seedStatements,
   splitStatements,
   tables,
 } from "@/lib/scuttle-demo"
-import { createDatabase, dispose, type Db } from "@/lib/scuttle-db"
+import {
+  CrashedError,
+  diff,
+  explain,
+  formatDuration,
+  plural,
+  runStatement,
+  snapshot,
+  writeTarget,
+  type Output,
+  type Snapshot,
+} from "@/lib/scuttle-run"
+import { cn } from "@/lib/utils"
 
-type Cell = string | number | boolean | null
+/** Each table written since BEGIN, as it was before. Null when none is open. */
+type Transaction = Map<string, Snapshot> | null
 
-type Change = { columns: string[]; before: Cell[][]; after: Cell[][] }
+type Step = { statement: string; output: Output; summary: string }
 
-type Output =
-  | { kind: "rows"; columns: string[]; rows: Cell[][] }
-  | { kind: "affected"; count: number; change: Change | null }
-  | { kind: "done" }
-  | { kind: "error"; message: string }
-
-/** Output and plan come from the last statement run; `ms` sums every statement. */
-type RunResult = { output: Output; plan: string | null; ms: number }
+/** The plan comes from the last statement run; `ms` sums every statement. */
+type RunResult = {
+  steps: Step[]
+  plan: string | null
+  ms: number
+  transaction: Transaction
+}
 
 const subscribeNever = () => () => {}
 
 const APPLE_PLATFORM = /Mac|iPhone|iPad|iPod/
-const WRITE_STATEMENT = /^\s*(?:update\s+(\w+)|delete\s+from\s+(\w+))/i
 
 /**
  * True on Apple devices, where the run shortcut uses ⌘ instead of Ctrl.
@@ -53,198 +57,181 @@ function useIsApple(): boolean | null {
   )
 }
 
-function formatCell(value: Cell) {
-  return value === null ? "NULL" : String(value)
+function writeVerb(statement: string) {
+  if (/^insert/i.test(statement)) return "added"
+  return /^update/i.test(statement) ? "updated" : "deleted"
 }
 
-/** Browsers round `performance.now()`, so a zero reading means "too fast to measure". */
-function formatDuration(ms: number) {
-  if (ms === 0) return "under 1 ms"
-  return `${ms < 1 ? ms.toFixed(2) : ms.toFixed(1)} ms`
-}
-
-function plural(count: number, noun: string) {
-  return `${count} ${count === 1 ? noun : `${noun}s`}`
-}
-
-/** Rows in `a` that are not in `b`, counting duplicates. */
-function missingFrom(a: Cell[][], b: Cell[][]) {
-  const remaining = new Map<string, number>()
-  for (const row of b) {
-    const key = JSON.stringify(row)
-    remaining.set(key, (remaining.get(key) ?? 0) + 1)
-  }
-  return a.filter((row) => {
-    const key = JSON.stringify(row)
-    const count = remaining.get(key) ?? 0
-    if (count === 0) return true
-    remaining.set(key, count - 1)
-    return false
-  })
-}
-
-function writeTarget(statement: string) {
-  const match = WRITE_STATEMENT.exec(statement)
-  return match ? (match[1] ?? match[2]) : null
-}
-
-function selectAll(db: Db, table: string) {
-  try {
-    const { columns, rows } = JSON.parse(db.run(`SELECT * FROM ${table}`))
-    return { columns: columns as string[], rows: rows as Cell[][] }
-  } catch (error) {
-    if (error instanceof WebAssembly.RuntimeError) throw error
-    return null
-  }
-}
-
-function summarize(result: RunResult | null) {
-  if (!result) return ""
-  const { output, ms } = result
-  const time = formatDuration(ms)
-
+function describe(statement: string, output: Output) {
   switch (output.kind) {
     case "rows":
-      return `${plural(output.rows.length, "row")} in ${time}`
-    case "affected": {
-      const unchanged =
-        output.change &&
-        output.change.before.length === 0 &&
-        output.change.after.length === 0
-      return `${plural(output.count, "row")} affected in ${time}.${unchanged ? " No values changed." : ""}`
-    }
+      return plural(output.rows.length, "row")
+    case "affected":
+      return `${plural(output.count, "row")} ${writeVerb(statement)}`
+    case "plan":
+      return "Planned"
     case "done":
-      return `Done in ${time}.`
+      if (/^commit/i.test(statement)) return "Committed"
+      if (/^rollback/i.test(statement)) return "Rolled back"
+      return "Done"
+    case "changes":
     case "error":
       return ""
   }
 }
 
-/** A panic inside the database left the instance unusable. */
-class CrashedError extends Error {}
+function summarize({ steps, ms, transaction }: RunResult) {
+  const last = steps.at(-1)
+  if (!last || last.output.kind === "error") return ""
+  const open = transaction ? " The transaction is still open." : ""
+  return `${last.summary} in ${formatDuration(ms)}.${open}`
+}
 
-function execute(db: Db, query: string): RunResult {
-  let output: Output = { kind: "done" }
+/** The rows that differ, or null when there is nothing to compare or show. */
+function changes(
+  table: string,
+  before: Snapshot | null,
+  after: Snapshot | null
+): Output | null {
+  if (!before || !after) return null
+  const rows = diff(table, before, after).filter((row) => row.kind !== "same")
+  return rows.length > 0
+    ? { kind: "changes", columns: after.columns, rows }
+    : null
+}
+
+/** Runs each statement in turn and stops at the first error. */
+function execute(
+  db: Db,
+  query: string,
+  openTransaction: Transaction
+): RunResult {
+  const steps: Step[] = []
+  let transaction = openTransaction
   let plan: string | null = null
   let ms = 0
 
   for (const statement of splitStatements(query)) {
-    try {
-      const target = writeTarget(statement)
-      const before = target ? selectAll(db, target) : null
+    const ending = /^(commit|rollback)\b/i.exec(statement)?.[1].toLowerCase()
+    // The end of a transaction is drawn as one table, so only if it wrote to one.
+    const [written] = transaction?.size === 1 ? transaction : []
+    const target = ending ? (written?.[0] ?? null) : writeTarget(statement)
+    const current = target ? snapshot(db, target) : null
 
-      const start = performance.now()
-      const response = JSON.parse(db.run(statement))
-      ms += performance.now() - start
+    const run = runStatement(db, statement)
+    ms += run.ms
+    if (run.output.kind === "error") {
+      steps.push({ statement, output: run.output, summary: "" })
+      return { steps, plan: null, ms, transaction }
+    }
+    plan = explain(db, statement)
 
-      const after = target && before ? selectAll(db, target) : null
-      plan = db.explain(statement)
+    // A commit shows everything it kept. A rollback shows what came back.
+    const before = ending === "commit" ? (written?.[1] ?? null) : current
+    const changed = target
+      ? changes(target, before, snapshot(db, target))
+      : null
+    const summary = describe(statement, run.output)
+    steps.push({
+      statement,
+      output: changed ?? run.output,
+      summary:
+        run.output.kind === "affected" && before && !changed
+          ? `${summary}, no values changed,`
+          : summary,
+    })
 
-      output =
-        response.rowsAffected !== null
-          ? {
-              kind: "affected",
-              count: response.rowsAffected,
-              change:
-                before && after
-                  ? {
-                      columns: before.columns,
-                      before: missingFrom(before.rows, after.rows),
-                      after: missingFrom(after.rows, before.rows),
-                    }
-                  : null,
-            }
-          : response.columns.length > 0
-            ? { kind: "rows", columns: response.columns, rows: response.rows }
-            : { kind: "done" }
-    } catch (error) {
-      if (error instanceof WebAssembly.RuntimeError) throw new CrashedError()
-      return {
-        output: {
-          kind: "error",
-          message: error instanceof Error ? error.message : String(error),
-        },
-        plan: null,
-        ms,
-      }
+    if (ending) transaction = null
+    else if (/^begin\b/i.test(statement)) transaction = new Map()
+    else if (transaction && target && current && !transaction.has(target)) {
+      transaction = new Map(transaction).set(target, current)
     }
   }
 
-  return { output, plan, ms }
+  return { steps, plan, ms, transaction }
+}
+
+function failure(
+  statement: string,
+  message: string,
+  transaction: Transaction
+): RunResult {
+  return {
+    steps: [{ statement, output: { kind: "error", message }, summary: "" }],
+    plan: null,
+    ms: 0,
+    transaction,
+  }
+}
+
+const CRASH_MESSAGE =
+  "That query crashed the database, so it restarted with the sample data."
+
+function hasBody(output: Output) {
+  return output.kind !== "done" && output.kind !== "affected"
 }
 
 export function ScuttlePlayground() {
-  const dbRef = React.useRef<Db | null>(null)
-  const editorRef = React.useRef<HTMLTextAreaElement>(null)
-  const [status, setStatus] = React.useState<"loading" | "ready" | "failed">(
-    "loading"
-  )
   const [sql, setSql] = React.useState(examples[0].sql)
+  const [ready, setReady] = React.useState(false)
   const [result, setResult] = React.useState<RunResult | null>(null)
-  const [notice, setNotice] = React.useState<string | null>(null)
+  const [notice, setNotice] = React.useState("")
   const [showPlan, setShowPlan] = React.useState(false)
-  /** Counts runs, so a repeated query still visibly refreshes its result. */
-  const [runs, setRuns] = React.useState(0)
-  const output = result?.output
+  const transactionRef = React.useRef<Transaction>(null)
+  /** Runs and resets take turns, so a query sent mid-reset gets the fresh data. */
+  const queueRef = React.useRef<Promise<void>>(Promise.resolve())
+  const outputRef = React.useRef<HTMLDivElement>(null)
   const isApple = useIsApple()
 
-  React.useEffect(() => {
-    let cancelled = false
-
-    createDatabase(seedStatements).then(
-      (db) => {
-        if (cancelled) return dispose(db)
-        dbRef.current = db
-        setStatus("ready")
-        // Opens with rows on screen, unless someone has already started typing.
-        const first = examples[0].sql
-        if (editorRef.current?.value === first) void run(first)
-      },
-      () => !cancelled && setStatus("failed")
-    )
-
-    return () => {
-      cancelled = true
-      dispose(dbRef.current)
-      dbRef.current = null
-    }
-  }, [])
-
-  async function reset() {
-    dispose(dbRef.current)
-    dbRef.current = await createDatabase(seedStatements)
+  function show(next: RunResult) {
+    transactionRef.current = next.transaction
+    setResult(next)
+    setNotice("")
   }
 
-  async function run(query: string) {
-    const db = dbRef.current
-    if (!db) return
+  const { dbRef, failed, restart } = useScuttle(seedStatements, (db) => {
+    setReady(true)
+    // Opens with rows on screen, unless someone has already started typing.
+    if (sql === examples[0].sql) show(execute(db, sql, null))
+  })
 
-    setNotice(null)
-    setRuns((count) => count + 1)
-    try {
-      setResult(execute(db, query))
-    } catch (error) {
-      if (!(error instanceof CrashedError)) throw error
-      await reset()
-      setResult({
-        output: {
-          kind: "error",
-          message:
-            "That query crashed the database, so it restarted with the sample data.",
-        },
-        plan: null,
-        ms: 0,
-      })
-    }
+  function enqueue(task: () => Promise<void>) {
+    const turn = queueRef.current.then(task)
+    queueRef.current = turn.catch(() => {})
   }
 
-  async function resetData() {
-    await reset()
-    setResult(null)
-    setNotice("Sample data restored.")
+  async function startOver() {
+    await restart()
+    transactionRef.current = null
   }
 
-  if (status === "failed") {
+  function run(query: string, { fresh = false } = {}) {
+    if (splitStatements(query).length === 0) return
+    setSql(query)
+    enqueue(async () => {
+      if (fresh) await startOver()
+      const db = dbRef.current
+      if (!db) return
+      const transaction = transactionRef.current
+      try {
+        show(execute(db, query, transaction))
+      } catch (error) {
+        if (!(error instanceof CrashedError)) throw error
+        await startOver()
+        show(failure(query, CRASH_MESSAGE, null))
+      }
+    })
+  }
+
+  function reset() {
+    enqueue(async () => {
+      await startOver()
+      setResult(null)
+      setNotice("Sample data restored.")
+    })
+  }
+
+  if (failed) {
     return (
       <p role="alert" className="p-4 text-sm text-destructive">
         The database couldn&apos;t start in this browser. WebAssembly may be
@@ -253,14 +240,18 @@ export function ScuttlePlayground() {
     )
   }
 
-  const ready = status === "ready"
+  const steps = result?.steps ?? []
+  const shown = steps.filter(({ output }) => hasBody(output))
+  const lastKind = steps.at(-1)?.output.kind
+  // An EXPLAIN already shows its plan as the result.
+  const canShowPlan = lastKind !== "error" && lastKind !== "plan"
 
   return (
     <div className="divide-y">
       <div
         role="group"
         aria-label="Example queries"
-        className="flex gap-x-4 gap-y-1 overflow-x-auto px-4 py-3 whitespace-nowrap sm:flex-wrap"
+        className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3"
       >
         {examples.map((example) => (
           <button
@@ -268,10 +259,7 @@ export function ScuttlePlayground() {
             type="button"
             disabled={!ready}
             aria-pressed={sql === example.sql}
-            onClick={() => {
-              setSql(example.sql)
-              run(example.sql)
-            }}
+            onClick={() => run(example.sql, { fresh: true })}
             className="quiet-link underline-offset-4 aria-pressed:text-foreground aria-pressed:underline"
           >
             {example.label}
@@ -280,7 +268,6 @@ export function ScuttlePlayground() {
       </div>
 
       <form
-        className="flex flex-col"
         onSubmit={(event) => {
           event.preventDefault()
           run(sql)
@@ -289,10 +276,13 @@ export function ScuttlePlayground() {
         <label htmlFor="scuttle-sql" className="sr-only">
           SQL query
         </label>
-        <Textarea
+        <textarea
           id="scuttle-sql"
-          ref={editorRef}
           value={sql}
+          rows={3}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
           onChange={(event) => setSql(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -300,13 +290,9 @@ export function ScuttlePlayground() {
               run(sql)
             }
           }}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          rows={2}
-          className="rounded-none border-0 px-4 py-3 font-mono focus-visible:ring-inset"
+          className="block field-sizing-content min-h-21 w-full resize-none bg-transparent px-4 py-3 font-mono text-base outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset md:text-sm"
         />
-        <div className="flex flex-wrap items-center gap-2 px-4 pt-2 pb-3">
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-1 pb-3">
           <Button
             type="submit"
             disabled={!ready}
@@ -346,7 +332,7 @@ export function ScuttlePlayground() {
             type="button"
             variant="ghost"
             disabled={!ready}
-            onClick={resetData}
+            onClick={reset}
           >
             Reset data
           </Button>
@@ -354,58 +340,59 @@ export function ScuttlePlayground() {
       </form>
 
       {/* Tall enough for the first result, so the page below holds still. */}
-      <div className="flex min-h-72 flex-col gap-4 px-4 py-3 sm:min-h-64">
+      <div
+        ref={outputRef}
+        role="group"
+        aria-label="Result"
+        tabIndex={-1}
+        className="min-h-64 outline-hidden"
+      >
         <p
           role="status"
-          className={cn(
-            "text-sm text-muted-foreground tabular-nums empty:hidden",
-            status === "loading" && "motion-safe:animate-pulse"
-          )}
+          className="px-4 py-3 text-sm text-muted-foreground tabular-nums empty:hidden"
         >
-          {status === "loading"
-            ? "Starting Scuttle DB in your browser…"
-            : (notice ?? summarize(result))}
+          {ready
+            ? notice || (result && summarize(result))
+            : "Starting Scuttle DB in your browser…"}
         </p>
-        <div
-          key={runs}
-          className="flex flex-col gap-4 empty:hidden motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0"
-        >
-          {output?.kind === "error" && (
-            <p role="alert" className="font-mono text-sm text-destructive">
-              {output.message}
-            </p>
-          )}
-          {output?.kind === "rows" && (
-            <ResultTable columns={output.columns} rows={output.rows} />
-          )}
-          {output?.kind === "affected" &&
-            output.change &&
-            (output.change.before.length > 0 ||
-              output.change.after.length > 0) &&
-            (["before", "after"] as const).map((when) => (
-              <div key={when} className="flex flex-col gap-2">
-                <h3 className="text-sm font-title text-muted-foreground capitalize">
-                  {when}
-                </h3>
-                {output.change![when].length > 0 ? (
-                  <ResultTable
-                    columns={output.change!.columns}
-                    rows={output.change![when]}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {when === "after" ? "Removed." : "No rows."}
-                  </p>
-                )}
-              </div>
+        {shown.map(({ statement, output }, i) => (
+          <div
+            key={i}
+            role={output.kind === "error" ? "alert" : undefined}
+            className={cn(output.kind === "error" && "first-of-type:pt-3")}
+          >
+            {shown.length > 1 && (
+              <code className="block border-t px-4 py-3 font-mono text-sm wrap-break-word text-muted-foreground">
+                {statement}
+              </code>
+            )}
+            <ScuttleOutput output={output} />
+          </div>
+        ))}
+        {result?.transaction && (
+          <div className="flex gap-2 border-t px-4 py-3">
+            {["ROLLBACK", "COMMIT"].map((statement) => (
+              <Button
+                key={statement}
+                type="button"
+                variant="outline"
+                className="font-mono font-normal"
+                onClick={() => {
+                  // These buttons go away, so keyboard focus moves to the result.
+                  outputRef.current?.focus({ preventScroll: true })
+                  run(statement)
+                }}
+              >
+                {statement}
+              </Button>
             ))}
-        </div>
-        {showPlan && result?.plan && (
-          <div className="mt-4 flex flex-col gap-2">
-            <h3 className="text-sm font-title text-muted-foreground">Plan</h3>
-            <pre className="overflow-x-auto rounded-lg bg-muted p-3 font-mono text-sm">
-              {result.plan}
-            </pre>
+          </div>
+        )}
+        {showPlan && result && canShowPlan && (
+          <div className="border-t px-4 py-3">
+            <ScuttlePlan
+              text={result.plan ?? "There is no plan for this statement."}
+            />
           </div>
         )}
       </div>
@@ -424,41 +411,6 @@ export function ScuttlePlayground() {
           ))}
         </div>
       </details>
-    </div>
-  )
-}
-
-function ResultTable({ columns, rows }: { columns: string[]; rows: Cell[][] }) {
-  return (
-    <div className="scroll-shadow-x -mx-4 border-t [&_td]:first:pl-4 [&_th]:first:pl-4">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {columns.map((column, i) => (
-              <TableHead key={i} className="font-mono whitespace-normal">
-                {column}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, i) => (
-            <TableRow key={i}>
-              {row.map((cell, j) => (
-                <TableCell
-                  key={j}
-                  className={cn(
-                    "break-words whitespace-normal",
-                    cell === null && "text-muted-foreground"
-                  )}
-                >
-                  {formatCell(cell)}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
     </div>
   )
 }

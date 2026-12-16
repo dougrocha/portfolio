@@ -38,8 +38,5 @@ export function dispose(db: Db | null) {
 }
 
 export function sqlText(value: string | null) {
-  if (value !== null && /[^\x00-\x7F]/.test(value)) {
-    throw new Error("Scuttle DB panics on non-ASCII text.")
-  }
   return value === null ? "NULL" : `'${value.replaceAll("'", "''")}'`
 }
