@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/projects",
     "/projects/scuttle-db",
     "/projects/reflow",
+    "/projects/kura",
     "/craft",
     "/resume",
   ].map((path) => ({

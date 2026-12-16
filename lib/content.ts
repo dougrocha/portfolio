@@ -57,6 +57,15 @@ export const projects: Project[] = [
     demo: true,
   },
   {
+    name: "Kura",
+    languages: ["Rust", "Swift"],
+    tools: ["SwiftUI"],
+    kind: "GIF library",
+    summary:
+      "Tagged GIF library for iPhone, Mac and the terminal, with sync between devices.",
+    href: "/projects/kura",
+  },
+  {
     name: "Veil",
     languages: ["Odin", "Slang"],
     tools: ["Vulkan"],
@@ -109,14 +118,6 @@ export const projects: Project[] = [
     kind: "Text editor",
     summary: "Vim-style modal editor for the terminal.",
     href: "https://github.com/dougrocha/rust_text_editor",
-  },
-  {
-    name: "Kura",
-    languages: ["Rust"],
-    kind: "Terminal app",
-    summary:
-      "Tagged GIF library for the terminal, built on my own TUI framework.",
-    href: "https://github.com/dougrocha/kura",
   },
   {
     name: "Meka",

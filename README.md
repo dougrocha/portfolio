@@ -9,6 +9,8 @@ It also runs [Scuttle DB](https://github.com/dougrocha/scuttle-db), a relational
 
 [The Reflow page](https://dougrocha.com/projects/reflow) has a demo too. [Reflow](https://github.com/dougrocha/reflow) turns PDFs into accessible HTML, and the page opens three PDFs I converted ahead of time.
 
+[The Kura page](https://dougrocha.com/projects/kura) shows [Kura](https://github.com/dougrocha/kura), my GIF library for iPhone, Mac and the terminal.
+
 ## Run it locally
 
 You need [Bun](https://bun.sh).
