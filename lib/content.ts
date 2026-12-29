@@ -7,7 +7,7 @@ export const site = {
     job: "Software Developer II at Blue Cross Blue Shield of Arizona, working on the public portal.",
     learning: "Learning about game engines and inference engines with Odin.",
     // Project names, in the order the homepage shows them.
-    projects: ["Veil", "Fala", "Scuttle DB"],
+    projects: ["Scuttle DB", "Reflow", "Kura"],
   },
   url: "https://dougrocha.com",
   description:
