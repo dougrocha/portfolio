@@ -30,7 +30,7 @@ export default function KuraPage() {
           <div className="w-64 shrink-0">
             <DemoVideo
               src="/kura/iphone.mp4"
-              poster="/kura/iphone.jpg"
+              poster="/kura/iphone.webp"
               width={640}
               height={1388}
               aria-label="Kura on an iPhone: scrolling a grid of GIFs, copying two of them, searching, and adding a tag."
